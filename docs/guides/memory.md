@@ -12,6 +12,8 @@ If a private chat is busy, retry after the current turn; queued messages are not
 
 The local `picoclaw agent` command and Feishu or Weixin direct messages permitted by the existing channel rules share preferences and records. Configure `allow_from` for the senders you trust with the whole store: an open allowlist makes the store accessible to anyone admitted to a direct chat. Groups and synthetic turns have no access. Recent conversations and summaries stay separate.
 
+Foreground `exec` in Weixin and Feishu direct messages requires `tools.exec.allow_remote` and follows `isolation.enabled`. With isolation disabled, commands run as the Gateway service user with its filesystem access, PATH, and network.
+
 Use plain authored text, not quoted, forwarded or attachment text. For example:
 
 ```text

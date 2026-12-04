@@ -48,6 +48,13 @@ type ExecTool struct {
 	sessionManager      *SessionManager
 }
 
+type privateChatExecKey struct{}
+
+// WithPrivateChatExec marks exec calls from verified Weixin or Feishu direct messages.
+func WithPrivateChatExec(ctx context.Context) context.Context {
+	return context.WithValue(ctx, privateChatExecKey{}, true)
+}
+
 var (
 	defaultDenyPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`\brm\s+-[rf]{1,2}\b`),
@@ -215,6 +222,11 @@ func (t *ExecTool) Name() string {
 	return "exec"
 }
 
+// AllowsRemoteExecution reports whether the tool is configured to accept remote calls.
+func (t *ExecTool) AllowsRemoteExecution() bool {
+	return t.allowRemote
+}
+
 func (t *ExecTool) Description() string {
 	return `Execute shell commands. Use background=true for long-running commands (returns sessionId). Use pty=true for interactive commands (can combine with background=true). Use poll/read/write/send-keys/kill with sessionId to manage background sessions. Sessions auto-cleanup 30 minutes after process exits; use kill to terminate early. Output buffer limit: 1MB.`
 }
@@ -303,7 +315,7 @@ func (t *ExecTool) executeRun(ctx context.Context, args map[string]any) *ToolRes
 
 	// GHSA-pv8c-p6jf-3fpp: block exec from remote channels (e.g. Telegram webhooks)
 	// unless explicitly opted-in via config. Fail-closed: empty channel = blocked.
-	if !t.allowRemote {
+	if !t.AllowsRemoteExecution() {
 		channel := ToolChannel(ctx)
 		if channel == "" {
 			channel, _ = args["__channel"].(string)
@@ -419,7 +431,8 @@ func (t *ExecTool) runSync(ctx context.Context, command, cwd string) *ToolResult
 	// Route shell execution through the shared isolation entry point so exec tool
 	// subprocesses receive the same isolation policy as other integrations.
 	start := isolation.Start
-	if ch := ToolChannel(ctx); ch != "" && !constants.IsInternalChannel(ch) {
+	privateChat, _ := ctx.Value(privateChatExecKey{}).(bool)
+	if ch := ToolChannel(ctx); ch != "" && !constants.IsInternalChannel(ch) && !privateChat {
 		start = func(cmd *exec.Cmd) error { return isolation.StartRemoteExec(cmd, t.workingDir) }
 	}
 	if err := start(cmd); err != nil {

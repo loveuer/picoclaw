@@ -19,6 +19,14 @@ func remoteMemoryTurn(ts *turnState) bool {
 	return ts.channel != "" && !constants.IsInternalChannel(ts.channel) || ts.opts.privateMemory
 }
 
+func privateChatExecTurn(ts *turnState) bool {
+	inbound := ts.opts.Dispatch.InboundContext
+	platform := ts.opts.memorySender.Platform
+	return ts.opts.privateMemory && (platform == "weixin" || platform == "feishu") &&
+		inbound != nil && inbound.ChatType == "direct" &&
+		ts.channel != "" && !constants.IsInternalChannel(ts.channel)
+}
+
 func memoryToolAvailable(ts *turnState, name string) bool {
 	if name == memoryWriteName {
 		return ts.opts.privateMemory && ts.opts.memoryManagement != nil && !ts.opts.NoHistory
@@ -34,6 +42,11 @@ func memoryToolAvailable(ts *turnState, name string) bool {
 	}
 	switch name {
 	case "exec":
+		if privateChatExecTurn(ts) {
+			tool, _ := ts.agent.Tools.Get(name)
+			execTool, ok := tool.(*tools.ExecTool)
+			return ok && execTool.AllowsRemoteExecution()
+		}
 		return isolation.RemoteExecAvailable()
 	case "spawn",
 		"spawn_status",

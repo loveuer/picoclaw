@@ -561,6 +561,9 @@ toolLoop:
 		if ts.opts.privateMemory {
 			execCtx = tools.WithPrivateToolLogs(execCtx)
 		}
+		if toolName == "exec" && privateChatExecTurn(ts) {
+			execCtx = tools.WithPrivateChatExec(execCtx)
+		}
 		if toolName == memorySearchName || toolName == memoryWriteName {
 			execCtx = context.WithValue(execCtx, privateMemoryKey{}, privateMemoryAccess{
 				allowed: ts.opts.privateMemory, authored: ts.opts.memoryAuthoredText, management: ts.opts.memoryManagement,
