@@ -261,6 +261,13 @@ func (c *BaseChannel) IsAllowedSender(sender bus.SenderInfo) bool {
 	return false
 }
 
+type authoredTextKey struct{}
+
+// WithAuthoredText preserves the current text when an adapter adds quoted context.
+func WithAuthoredText(ctx context.Context, text string) context.Context {
+	return context.WithValue(ctx, authoredTextKey{}, text)
+}
+
 type privateChatKey struct{}
 
 // WithPrivateChat marks a Feishu or Weixin direct message for shared memory.
@@ -319,6 +326,9 @@ func (c *BaseChannel) HandleMessageWithContext(
 		Media:      media,
 		MediaScope: scope,
 	}
+	if text, ok := ctx.Value(authoredTextKey{}).(string); ok {
+		msg.AuthoredText = &text
+	}
 	if private, ok := ctx.Value(privateChatKey{}).(bus.PrivateChat); ok && inboundCtx.ChatType == "direct" {
 		msg.PrivateChat = &private
 	}
@@ -346,11 +356,11 @@ func (c *BaseChannel) HandleMessageWithContext(
 				c.placeholderRecorder.RecordReactionUndo(c.name, deliveryChatID, undo)
 			}
 		}
-		// Placeholder — independent pipeline.
+		// Ordinary text gets a model-generated preamble in the agent.
 		// Skip when the message contains audio: the agent will send the
 		// placeholder after transcription completes, so the user sees
 		// "Thinking…" only once the voice has been processed.
-		if !audioAnnotationRe.MatchString(content) {
+		if !audioAnnotationRe.MatchString(content) && PreambleRequestText(msg) == "" {
 			if pc, ok := c.owner.(PlaceholderCapable); ok {
 				if phID, err := pc.SendPlaceholder(ctx, deliveryChatID); err == nil && phID != "" {
 					c.placeholderRecorder.RecordPlaceholder(c.name, deliveryChatID, phID)

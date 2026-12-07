@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/sipeed/picoclaw/pkg/bus"
+	"github.com/sipeed/picoclaw/pkg/channels"
 	"github.com/sipeed/picoclaw/pkg/constants"
 	"github.com/sipeed/picoclaw/pkg/logger"
 	"github.com/sipeed/picoclaw/pkg/routing"
@@ -140,6 +141,10 @@ func (al *AgentLoop) processMessage(ctx context.Context, msg bus.InboundMessage)
 func (al *AgentLoop) processMessageWithLocalAccess(
 	ctx context.Context, msg bus.InboundMessage, localPrivate bool,
 ) (string, error) {
+	var preambleText string
+	if fromGateway, _ := ctx.Value(gatewayPreambleKey{}).(bool); fromGateway {
+		preambleText = channels.PreambleRequestText(bus.NormalizeInboundMessage(msg))
+	}
 	msg = al.prepareInboundMessageForAgent(ctx, msg)
 
 	// Add message preview to log (show full content for error messages)
@@ -233,6 +238,7 @@ func (al *AgentLoop) processMessageWithLocalAccess(
 
 	cfg := al.GetConfig()
 	opts := processOptions{
+		preambleText:       preambleText,
 		memoryAutoCapture:  cfg != nil && !cfg.Memory.DisableAutoCapture,
 		privateMemory:      private,
 		memorySender:       msg.Sender,
@@ -270,6 +276,8 @@ func (al *AgentLoop) processMessageWithLocalAccess(
 }
 
 func (al *AgentLoop) runMessagePrompt(ctx context.Context, agent *AgentInstance, opts processOptions) (string, error) {
+	ctx = al.startPreamble(ctx, agent, opts)
+	defer beforeFormalOutput(ctx)
 	management, reply, err := al.prepareMemoryManagement(ctx, agent, opts)
 	if err != nil || reply != "" {
 		return reply, err

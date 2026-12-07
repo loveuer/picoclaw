@@ -180,7 +180,7 @@ func (c *FeishuChannel) Send(ctx context.Context, msg bus.OutboundMessage) ([]st
 		}
 	}
 	trackedMsgID, hasTrackedMsg := c.currentToolFeedbackMessage(msg.ChatID)
-	hasTrackedMsg = hasTrackedMsg && !channels.IsCommandReply(msg)
+	hasTrackedMsg = hasTrackedMsg && !channels.IsCommandReply(msg) && !channels.IsPreamble(msg)
 
 	// Build interactive card with markdown content
 	sendContent := msg.Content
@@ -413,7 +413,7 @@ func (c *FeishuChannel) finalizeTrackedToolFeedbackMessage(
 }
 
 func (c *FeishuChannel) FinalizeToolFeedbackMessage(ctx context.Context, msg bus.OutboundMessage) ([]string, bool) {
-	if outboundMessageIsToolFeedback(msg) || channels.IsCommandReply(msg) {
+	if outboundMessageIsToolFeedback(msg) || channels.IsCommandReply(msg) || channels.IsPreamble(msg) {
 		return nil, false
 	}
 	return c.finalizeTrackedToolFeedbackMessage(ctx, msg.ChatID, msg.Content, c.EditMessage)
@@ -671,6 +671,7 @@ func (c *FeishuChannel) handleMessageReceive(ctx context.Context, event *larkim.
 		stringValue(message.ThreadId) == "" {
 		authoredPrivateText = content
 	}
+	ctx = channels.WithAuthoredText(ctx, content)
 	if replyTargetID(message) != "" || stringValue(message.ThreadId) != "" {
 		content, mediaRefs = c.prependReplyContext(ctx, message, chatID, content, mediaRefs)
 	}

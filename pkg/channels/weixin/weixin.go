@@ -393,6 +393,13 @@ func (c *WeixinChannel) handleInboundMessage(ctx context.Context, msg WeixinMess
 		}
 	}
 
+	var authoredParts []string
+	for _, item := range msg.ItemList {
+		if item.Type == MessageItemTypeText && item.TextItem != nil {
+			authoredParts = append(authoredParts, item.TextItem.Text)
+		}
+	}
+	ctx = channels.WithAuthoredText(ctx, strings.Join(authoredParts, "\n"))
 	if chatType == "direct" {
 		authored := ""
 		if len(mediaRefs) == 0 && len(msg.ItemList) == 1 && msg.ItemList[0].Type == MessageItemTypeText &&

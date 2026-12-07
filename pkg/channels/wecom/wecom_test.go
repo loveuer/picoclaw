@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/sipeed/picoclaw/pkg/bus"
+	"github.com/sipeed/picoclaw/pkg/channels"
 	"github.com/sipeed/picoclaw/pkg/config"
 	"github.com/sipeed/picoclaw/pkg/media"
 )
@@ -156,6 +157,54 @@ func TestBeginStream_UpdateAndFinalize(t *testing.T) {
 	}
 	if _, ok := ch.getTurn("chat-1"); ok {
 		t.Fatal("expected turn to be consumed after Finalize")
+	}
+}
+
+func TestPreambleSendKeepsGroupReplyStream(t *testing.T) {
+	t.Parallel()
+
+	ch := newTestWeComChannel(t, bus.NewMessageBus())
+	ch.SetRunning(true)
+	ch.config.Streaming.Enabled = true
+	ch.queueTurn("chat-1", wecomTurn{
+		ReqID: "req-1", ChatID: "chat-1", ChatType: 2,
+		StreamID: "stream-1", CreatedAt: time.Now(),
+	})
+	var commands []wecomCommand
+	ch.commandSend = func(cmd wecomCommand, _ time.Duration) (wecomEnvelope, error) {
+		commands = append(commands, cmd)
+		return wecomTestAck(nil), nil
+	}
+
+	ctx := t.Context()
+	streamer, err := ch.BeginStream(ctx, "chat-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ch.Send(ctx, bus.OutboundMessage{
+		ChatID:  "chat-1",
+		Content: "我来看看…",
+		Context: bus.InboundContext{Raw: map[string]string{"outbound_kind": channels.OutboundKindPreamble}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(commands) != 1 || commands[0].Cmd != wecomCmdSendMsg {
+		t.Fatalf("expected a single active push, got %+v", commands)
+	}
+	if body := commands[0].Body.(wecomSendMsgBody); body.ChatID != "chat-1" || body.ChatType != 2 {
+		t.Fatalf("preamble push routed to the wrong chat: %+v", body)
+	}
+	if turn, ok := ch.getTurn("chat-1"); !ok || turn.ReqID != "req-1" {
+		t.Fatalf("preamble consumed the reply stream: %+v", turn)
+	}
+	if err := streamer.Finalize(ctx, "final"); err != nil {
+		t.Fatal(err)
+	}
+	if len(commands) != 2 || commands[1].Cmd != wecomCmdRespondMsg || commands[1].Headers.ReqID != "req-1" {
+		t.Fatalf("expected final reply on the original stream, got %+v", commands)
+	}
+	if _, ok := ch.getTurn("chat-1"); ok {
+		t.Fatal("expected the final reply to consume the turn")
 	}
 }
 

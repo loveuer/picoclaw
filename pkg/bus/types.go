@@ -40,13 +40,14 @@ type InboundContext struct {
 type PrivateChat struct{ Text string }
 
 type InboundMessage struct {
-	PrivateChat *PrivateChat   `json:"-"`
-	Context     InboundContext `json:"context"`
-	Sender      SenderInfo     `json:"sender"`
-	Content     string         `json:"content"`
-	Media       []string       `json:"media,omitempty"`
-	MediaScope  string         `json:"media_scope,omitempty"` // media lifecycle scope
-	SessionKey  string         `json:"session_key"`
+	AuthoredText *string        `json:"-"` // current user text before adding quoted context
+	PrivateChat  *PrivateChat   `json:"-"`
+	Context      InboundContext `json:"context"`
+	Sender       SenderInfo     `json:"sender"`
+	Content      string         `json:"content"`
+	Media        []string       `json:"media,omitempty"`
+	MediaScope   string         `json:"media_scope,omitempty"` // media lifecycle scope
+	SessionKey   string         `json:"session_key"`
 
 	// Convenience mirrors derived from Context for runtime consumers.
 	Channel   string `json:"channel"`

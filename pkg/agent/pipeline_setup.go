@@ -27,6 +27,9 @@ func (p *Pipeline) SetupTurn(ctx context.Context, ts *turnState) (*turnExecution
 		history = snap.Messages
 		summary = boundedSessionSummary(snap.Summary, ts.agent.ContextWindow, ts.agent.MaxTokens)
 	}
+	if ts.opts.preambleText != "" {
+		supplyPreambleHistory(ctx, ts.opts.Dispatch, history)
+	}
 
 	contextualSkills := ts.activeSkills
 	if ts.agent.ContextBuilder != nil {

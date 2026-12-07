@@ -117,6 +117,7 @@ func (al *AgentLoop) handleReasoning(
 	pubCtx, pubCancel := context.WithTimeout(ctx, 5*time.Second)
 	defer pubCancel()
 
+	beforeFormalOutput(pubCtx)
 	if err := al.bus.PublishOutbound(pubCtx, bus.OutboundMessage{
 		Context: bus.NewOutboundContext(channelName, channelID, ""),
 		Content: reasoningContent,

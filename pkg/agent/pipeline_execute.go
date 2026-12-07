@@ -209,6 +209,7 @@ toolLoop:
 							toolFeedbackArgsPreview(toolArgs, toolFeedbackMaxLen),
 						)
 						fbCtx, fbCancel := context.WithTimeout(turnCtx, 3*time.Second)
+						beforeFormalOutput(turnCtx)
 						_ = al.bus.PublishOutbound(fbCtx, outboundMessageForTurnWithOptions(
 							ts,
 							feedbackMsg,
@@ -222,6 +223,7 @@ toolLoop:
 					shouldSendForUser := !hookResult.Silent && hookResult.ForUser != "" &&
 						(ts.opts.SendResponse || hookResult.ResponseHandled)
 					if shouldSendForUser {
+						beforeFormalOutput(turnCtx)
 						al.bus.PublishOutbound(ctx, bus.OutboundMessage{
 							Context: bus.InboundContext{
 								Channel: ts.channel,
@@ -262,6 +264,7 @@ toolLoop:
 							Parts:      parts,
 						}
 						if al.channelManager != nil && ts.channel != "" && !constants.IsInternalChannel(ts.channel) {
+							beforeFormalOutput(turnCtx)
 							if err := al.channelManager.SendMedia(ctx, outboundMedia); err != nil {
 								logger.WarnCF("agent", "Failed to deliver hook media",
 									map[string]any{
@@ -280,6 +283,7 @@ toolLoop:
 								)
 							}
 						} else if al.bus != nil {
+							beforeFormalOutput(turnCtx)
 							al.bus.PublishOutboundMedia(ctx, outboundMedia)
 							hookResult.ResponseHandled = false
 						}
@@ -493,6 +497,7 @@ toolLoop:
 				toolFeedbackArgsPreview(toolArgs, toolFeedbackMaxLen),
 			)
 			fbCtx, fbCancel := context.WithTimeout(turnCtx, 3*time.Second)
+			beforeFormalOutput(turnCtx)
 			_ = al.bus.PublishOutbound(fbCtx, outboundMessageForTurnWithOptions(
 				ts,
 				feedbackMsg,
@@ -507,6 +512,7 @@ toolLoop:
 			if !result.Silent && result.ForUser != "" {
 				outCtx, outCancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer outCancel()
+				beforeFormalOutput(turnCtx)
 				_ = al.bus.PublishOutbound(outCtx, outboundMessageForTurn(ts, result.ForUser))
 			}
 
@@ -666,6 +672,7 @@ toolLoop:
 				Parts:      parts,
 			}
 			if al.channelManager != nil && ts.channel != "" && !constants.IsInternalChannel(ts.channel) {
+				beforeFormalOutput(turnCtx)
 				if err := al.channelManager.SendMedia(ctx, outboundMedia); err != nil {
 					logger.WarnCF("agent", "Failed to deliver handled tool media",
 						map[string]any{
@@ -683,6 +690,7 @@ toolLoop:
 					)
 				}
 			} else if al.bus != nil {
+				beforeFormalOutput(turnCtx)
 				al.bus.PublishOutboundMedia(ctx, outboundMedia)
 				toolResult.ResponseHandled = false
 			}
@@ -700,6 +708,7 @@ toolLoop:
 			toolResult.ForUser != "" &&
 			(ts.opts.SendResponse || toolResult.ResponseHandled)
 		if shouldSendForUser {
+			beforeFormalOutput(turnCtx)
 			al.bus.PublishOutbound(ctx, outboundMessageForTurn(ts, toolResult.ForUser))
 			logger.DebugCF("agent", "Sent tool result to user",
 				map[string]any{

@@ -94,6 +94,7 @@ type processOptions struct {
 	memoryAutoCapture       bool
 	memoryOverlays          []PromptPart
 	memoryManagement        *memoryManagement
+	preambleText            string
 	Dispatch                DispatchRequest // Normalized routed request boundary for this turn
 	SessionKey              string          // Session identifier for history/context
 	SessionAliases          []string        // Compatibility aliases for the session key
@@ -635,6 +636,7 @@ func (al *AgentLoop) runAgentLoop(
 	}
 
 	if opts.SendResponse && result.finalContent != "" {
+		beforeFormalOutput(ctx)
 		agentID, sessionKey, scope := outboundTurnMetadata(
 			agent.ID,
 			opts.Dispatch.SessionKey,

@@ -196,6 +196,14 @@ func (c *WeComChannel) Send(ctx context.Context, msg bus.OutboundMessage) ([]str
 		return nil, nil
 	}
 
+	if channels.IsPreamble(msg) {
+		route, chatType, _ := c.resolveMediaRoute(msg.ChatID)
+		chatID := route.ChatID
+		if chatID == "" {
+			chatID = msg.ChatID
+		}
+		return nil, c.sendActivePushContext(ctx, chatID, chatType, content)
+	}
 	if turn, ok := c.getTurn(msg.ChatID); ok {
 		if time.Since(turn.CreatedAt) <= wecomStreamMaxDuration {
 			if err := c.sendStreamReply(turn, content); err == nil {
@@ -539,6 +547,7 @@ func (c *WeComChannel) dispatchIncoming(reqID string, msg wecomIncomingMessage) 
 	if err != nil {
 		return err
 	}
+	authoredText := content
 	if msg.Quote != nil && msg.Quote.Text != nil {
 		quoteText = strings.TrimSpace(msg.Quote.Text.Content)
 		if content == "" {
@@ -566,7 +575,9 @@ func (c *WeComChannel) dispatchIncoming(reqID string, msg wecomIncomingMessage) 
 	}
 
 	opening := ""
-	if c.config.SendThinkingMessage {
+	if c.config.SendThinkingMessage && channels.PreambleRequestText(bus.InboundMessage{
+		Channel: c.Name(), ChatID: actualChatID, Content: authoredText,
+	}) == "" {
 		opening = "Processing..."
 	}
 	if err := c.sendStreamChunk(turn, false, opening); err != nil {
@@ -598,7 +609,7 @@ func (c *WeComChannel) dispatchIncoming(reqID string, msg wecomIncomingMessage) 
 		Raw: metadata,
 	}
 
-	c.HandleInboundContext(c.ctx, actualChatID, content, mediaRefs, inboundCtx, sender)
+	c.HandleInboundContext(channels.WithAuthoredText(c.ctx, authoredText), actualChatID, content, mediaRefs, inboundCtx, sender)
 	return nil
 }
 
@@ -729,10 +740,14 @@ func (c *WeComChannel) sendTurnMedia(turn wecomTurn, uploaded *wecomOutboundMedi
 }
 
 func (c *WeComChannel) sendActivePush(chatID string, chatType uint32, content string) error {
+	return c.sendActivePushContext(context.Background(), chatID, chatType, content)
+}
+
+func (c *WeComChannel) sendActivePushContext(ctx context.Context, chatID string, chatType uint32, content string) error {
 	if strings.TrimSpace(chatID) == "" {
 		return fmt.Errorf("empty chat ID: %w", channels.ErrSendFailed)
 	}
-	return c.sendCommand(wecomCommand{
+	cmd := wecomCommand{
 		Cmd:     wecomCmdSendMsg,
 		Headers: wecomHeaders{ReqID: randomID(10)},
 		Body: wecomSendMsgBody{
@@ -741,7 +756,26 @@ func (c *WeComChannel) sendActivePush(chatID string, chatType uint32, content st
 			MsgType:  "markdown",
 			Markdown: &wecomMarkdownContent{Content: content},
 		},
-	}, wecomCommandTimeout)
+	}
+	remaining := wecomCommandTimeout
+	if deadline, ok := ctx.Deadline(); ok {
+		remaining = min(remaining, time.Until(deadline))
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if c.commandSend != nil {
+		_, err := c.commandSend(cmd, remaining)
+		return err
+	}
+	c.connMu.Lock()
+	conn := c.conn
+	c.connMu.Unlock()
+	if conn == nil {
+		return fmt.Errorf("wecom websocket not connected: %w", channels.ErrTemporary)
+	}
+	_, err := c.writeAndWaitAckContext(ctx, conn, cmd, remaining)
+	return err
 }
 
 func (c *WeComChannel) sendActiveMedia(chatID string, chatType uint32, uploaded *wecomOutboundMedia) error {
@@ -790,6 +824,12 @@ func (c *WeComChannel) writeAndWaitAck(
 	cmd wecomCommand,
 	timeout time.Duration,
 ) (wecomEnvelope, error) {
+	return c.writeAndWaitAckContext(c.ctx, conn, cmd, timeout)
+}
+
+func (c *WeComChannel) writeAndWaitAckContext(
+	ctx context.Context, conn *websocket.Conn, cmd wecomCommand, timeout time.Duration,
+) (wecomEnvelope, error) {
 	if cmd.Headers.ReqID == "" {
 		cmd.Headers.ReqID = randomID(10)
 	}
@@ -808,7 +848,17 @@ func (c *WeComChannel) writeAndWaitAck(
 		return wecomEnvelope{}, fmt.Errorf("%w: %v", channels.ErrSendFailed, err)
 	}
 	c.connMu.Lock()
+	if err := ctx.Err(); err != nil {
+		c.connMu.Unlock()
+		return wecomEnvelope{}, err
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = conn.SetWriteDeadline(deadline)
+	}
 	err = conn.WriteMessage(websocket.TextMessage, data)
+	if _, ok := ctx.Deadline(); ok {
+		_ = conn.SetWriteDeadline(time.Time{})
+	}
 	c.connMu.Unlock()
 	if err != nil {
 		return wecomEnvelope{}, fmt.Errorf("%w: %v", channels.ErrTemporary, err)
@@ -829,6 +879,8 @@ func (c *WeComChannel) writeAndWaitAck(
 		return env, nil
 	case <-timer.C:
 		return wecomEnvelope{}, fmt.Errorf("%w: timeout waiting for WeCom ack", channels.ErrTemporary)
+	case <-ctx.Done():
+		return wecomEnvelope{}, ctx.Err()
 	case <-c.ctx.Done():
 		return wecomEnvelope{}, c.ctx.Err()
 	}

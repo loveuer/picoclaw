@@ -387,6 +387,7 @@ func (p *streamingChunkPublisher) Update(ctx context.Context, accumulated string
 	if setter, ok := p.streamer.(interface{ SetModelName(modelName string) }); ok {
 		setter.SetModelName(p.modelName)
 	}
+	beforeFormalOutput(ctx)
 	if err := p.streamer.Update(ctx, accumulated); err != nil {
 		p.err = err
 		logger.WarnCF("agent", "stream update failed", map[string]any{
@@ -410,6 +411,7 @@ func (p *streamingChunkPublisher) UpdateReasoning(ctx context.Context, accumulat
 	if !ok {
 		return
 	}
+	beforeFormalOutput(ctx)
 	if err := reasoningStreamer.UpdateReasoning(ctx, accumulated); err != nil {
 		p.err = err
 		logger.WarnCF("agent", "stream reasoning update failed", map[string]any{
@@ -448,6 +450,7 @@ func (p *streamingChunkPublisher) Finalize(ctx context.Context, content string, 
 		}
 	}
 	var err error
+	beforeFormalOutput(ctx)
 	if streamer, ok := p.streamer.(bus.ContextUsageStreamer); ok {
 		err = streamer.FinalizeWithContext(ctx, content, contextUsage)
 	} else {

@@ -103,6 +103,7 @@ func (p *Pipeline) Finalize(
 		})
 		msg.ContextUsage = contextUsage
 		markFinalOutbound(&msg)
+		beforeFormalOutput(turnCtx)
 		_ = al.bus.PublishOutbound(turnCtx, msg)
 	}
 	if streamErr != nil && isConfiguredStreamingVisibleError(streamErr) {

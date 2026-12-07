@@ -1392,6 +1392,7 @@ func assertHandleMessageQuotedUserReply(
 	require.True(t, ok)
 	assert.Equal(t, strconv.Itoa(replyMessageID), inbound.Context.ReplyToMessageID)
 	assert.Equal(t, expectedContent, inbound.Content)
+	assert.Equal(t, userText, channels.PreambleRequestText(inbound))
 }
 
 func TestHandleMessage_ReplyToMessage_PrependsQuotedTextAndMetadata(t *testing.T) {

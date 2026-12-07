@@ -365,7 +365,7 @@ func (m *Manager) RecordReactionUndo(channel, chatID string, undo func()) {
 func (m *Manager) preSend(ctx context.Context, name string, msg bus.OutboundMessage, ch Channel) ([]string, bool) {
 	// Command replies during a running turn must not consume its placeholder,
 	// stop typing, or alter stream finalization state.
-	if IsCommandReply(msg) {
+	if IsCommandReply(msg) || IsPreamble(msg) {
 		return nil, false
 	}
 	chatID := outboundMessageChatID(msg)
@@ -2018,6 +2018,22 @@ func (m *Manager) SendMessage(ctx context.Context, msg bus.OutboundMessage) erro
 	}
 	if !wExists || w == nil {
 		return fmt.Errorf("channel %s has no active worker", channelName)
+	}
+
+	if IsPreamble(msg) {
+		if err := w.limiter.Wait(ctx); err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		ids, err := w.ch.Send(ctx, msg)
+		if err != nil {
+			m.publishOutboundFailed(channelName, msg, err, false)
+			return err
+		}
+		m.publishOutboundSent(channelName, msg, ids)
+		return nil
 	}
 
 	maxLen := 0
