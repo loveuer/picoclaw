@@ -37,7 +37,11 @@ type InboundContext struct {
 
 // PrivateChat is set only by adapters authorized to share instance memory.
 // Text is empty for quoted, forwarded or non-authored content.
-type PrivateChat struct{ Text string }
+type PrivateChat struct {
+	Text        string
+	DirectVoice bool
+	Transcript  string
+}
 
 type InboundMessage struct {
 	AuthoredText *string        `json:"-"` // current user text before adding quoted context

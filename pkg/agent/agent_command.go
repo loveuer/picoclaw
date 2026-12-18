@@ -382,6 +382,7 @@ func (al *AgentLoop) buildCommandsRuntime(
 				return fmt.Errorf("process options not available")
 			}
 			al.pendingMemoryChoices.Delete(opts.Dispatch.SessionKey)
+			al.pendingTodos.Delete(opts.Dispatch.SessionKey)
 			return al.contextManager.clearOwned(ctx, agent.turnStore, *opts)
 		}
 

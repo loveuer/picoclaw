@@ -44,6 +44,11 @@ func (al *AgentLoop) transcribeAudioInMessage(ctx context.Context, msg bus.Inbou
 		return msg, false
 	}
 
+	if isPrivateChat(msg) && msg.PrivateChat.DirectVoice && len(msg.Media) == 1 && len(transcriptions) == 1 && transcriptions[0] != "" {
+		private := *msg.PrivateChat
+		private.Transcript = transcriptions[0]
+		msg.PrivateChat = &private
+	}
 	al.sendTranscriptionFeedback(ctx, msg.Channel, msg.ChatID, msg.MessageID, transcriptions)
 
 	// Replace audio annotations sequentially with transcriptions.

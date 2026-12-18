@@ -29,6 +29,9 @@ func memoryCommand(text string) (string, string, bool) {
 			return prefix, strings.TrimSpace(strings.TrimPrefix(text, prefix)), true
 		}
 	}
+	if wantsTodo(text) {
+		return "", "", false
+	}
 	intent := detectMemoryIntent(text)
 	if intent.kind == "preference" || intent.existing {
 		return "", "", false

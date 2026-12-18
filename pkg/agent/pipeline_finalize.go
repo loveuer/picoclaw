@@ -25,6 +25,10 @@ func (p *Pipeline) Finalize(
 	if ts.hardAbortRequested() {
 		return al.abortTurn(ts)
 	}
+	if personal := ts.opts.personal; personal != nil && personal.receipt() != "" {
+		finalContent = personal.receipt()
+		exec.allResponsesHandled = false
+	}
 	management := ts.opts.memoryManagement
 	if management != nil {
 		if management.needsChoice() {
@@ -49,7 +53,9 @@ func (p *Pipeline) Finalize(
 		}
 		ts.addTurnMessage(finalMsg)
 		if turnStatus == TurnEndStatusCompleted && ts.turnMemory != nil {
-			ts.turnMemory.write.Review = reviewNote(ts.opts)
+			if ts.opts.personal == nil || ts.opts.personal.result == "" {
+				ts.turnMemory.write.Review = reviewNote(ts.opts)
+			}
 		}
 		if err := ts.commitTurnMemory(turnCtx, false); err != nil {
 			if ts.hardAbortRequested() {
@@ -69,6 +75,9 @@ func (p *Pipeline) Finalize(
 	}
 
 	ts.historyCommitted.Store(true)
+	if ts.turnMemory != nil {
+		al.saveTodoChoice(ts.opts.personal, ts.turnMemory.write.Revision)
+	}
 	if management != nil && (management.needsChoice() || management.correction != nil) && ts.turnMemory != nil {
 		management.revision = ts.turnMemory.write.Revision
 		al.storeMemoryChoice(ts.sessionKey, management)

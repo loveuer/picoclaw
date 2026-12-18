@@ -196,6 +196,7 @@ func (al *AgentLoop) processMessageWithLocalAccess(
 		authored, source = msg.Content, "cli session "+scopeKey
 	} else if private {
 		authored = msg.PrivateChat.Text
+		al.observeTodoRoute(ctx, agent, msg)
 		source = fmt.Sprintf("%s message %s", msg.Context.Channel, msg.Context.MessageID)
 	} else {
 		aliases = buildSessionAliases(scopeKey, append(allocation.SessionAliases, msg.SessionKey)...)
@@ -261,6 +262,9 @@ func (al *AgentLoop) processMessageWithLocalAccess(
 		AllowStreaming:    true,
 	}
 	var err error
+	if isPrivateChat(msg) && msg.PrivateChat.DirectVoice {
+		opts.directTranscript = msg.PrivateChat.Transcript
+	}
 	opts, err = resolveTurnProfileOptions(al.GetConfig(), opts)
 	if err != nil {
 		return "", err
@@ -278,11 +282,22 @@ func (al *AgentLoop) processMessageWithLocalAccess(
 func (al *AgentLoop) runMessagePrompt(ctx context.Context, agent *AgentInstance, opts processOptions) (string, error) {
 	ctx = al.startPreamble(ctx, agent, opts)
 	defer beforeFormalOutput(ctx)
+	if reply, err := al.preparePersonal(ctx, agent, &opts); err != nil || reply != "" {
+		return reply, err
+	}
+	if opts.personal != nil && opts.personal.intent != "" {
+		result, err := al.runAgentLoop(ctx, agent, opts)
+		if err != nil && opts.personal.result != "" {
+			return opts.personal.result, nil
+		}
+		return result, err
+	}
 	management, reply, err := al.prepareMemoryManagement(ctx, agent, opts)
 	if err != nil || reply != "" {
 		return reply, err
 	}
 	if management != nil {
+		opts.personal = nil
 		opts.memoryManagement = management
 		opts.memoryAutoCapture = false
 		opts.AllowStreaming = false

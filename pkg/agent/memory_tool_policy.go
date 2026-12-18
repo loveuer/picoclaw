@@ -12,6 +12,7 @@ import (
 	"github.com/sipeed/picoclaw/pkg/media"
 	"github.com/sipeed/picoclaw/pkg/memory"
 	"github.com/sipeed/picoclaw/pkg/providers"
+	"github.com/sipeed/picoclaw/pkg/todo"
 	"github.com/sipeed/picoclaw/pkg/tools"
 )
 
@@ -28,6 +29,12 @@ func privateChatExecTurn(ts *turnState) bool {
 }
 
 func memoryToolAvailable(ts *turnState, name string) bool {
+	if name == "briefing" || name == "todo_search" || name == "todo_write" {
+		return ts.opts.personal != nil && ts.opts.privateMemory && !ts.opts.NoHistory && ts.opts.memoryManagement == nil
+	}
+	if p := ts.opts.personal; p != nil && p.intent != "" {
+		return false
+	}
 	if name == memoryWriteName {
 		return ts.opts.privateMemory && ts.opts.memoryManagement != nil && !ts.opts.NoHistory
 	}
@@ -179,6 +186,10 @@ func workspaceToolPath(workspace, p string) error {
 	actual, e := resolvedPath(p)
 	if e != nil || !withinPath(root, actual) {
 		return fmt.Errorf("only files within the workspace are allowed")
+	}
+	todoDir, e := resolvedPath(filepath.Dir(todo.Path(config.GetHome())))
+	if e != nil || withinPath(todoDir, actual) || withinPath(root, todoDir) {
+		return fmt.Errorf("private todo storage cannot be accessed by tools")
 	}
 	memoryDir, e := resolvedPath(filepath.Dir(memory.Path(config.GetHome())))
 	if e != nil || withinPath(memoryDir, actual) || withinPath(root, memoryDir) {

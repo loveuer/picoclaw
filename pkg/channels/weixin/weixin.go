@@ -407,6 +407,13 @@ func (c *WeixinChannel) handleInboundMessage(ctx context.Context, msg WeixinMess
 			authored = content
 		}
 		ctx = channels.WithPrivateChat(ctx, authored)
+		if len(msg.ItemList) == 1 && msg.ItemList[0].Type == MessageItemTypeVoice && msg.ItemList[0].RefMsg == nil {
+			var transcript string
+			if v := msg.ItemList[0].VoiceItem; v != nil {
+				transcript = v.Text
+			}
+			ctx = channels.WithDirectVoice(ctx, transcript)
+		}
 	}
 	c.HandleInboundContext(ctx, fromUserID, content, mediaRefs, inboundCtx, sender)
 }

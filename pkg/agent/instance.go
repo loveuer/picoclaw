@@ -17,12 +17,14 @@ import (
 	"github.com/sipeed/picoclaw/pkg/providers"
 	"github.com/sipeed/picoclaw/pkg/routing"
 	"github.com/sipeed/picoclaw/pkg/session"
+	"github.com/sipeed/picoclaw/pkg/todo"
 	"github.com/sipeed/picoclaw/pkg/tools"
 )
 
 // AgentInstance represents a fully configured agent with its own workspace,
 // session manager, context builder, and tool registry.
 type AgentInstance struct {
+	todos                      *todo.Store
 	memoryDB                   *memory.SQLite
 	turnStore                  turnSessionStore
 	memoryErr                  error
@@ -367,6 +369,12 @@ func NewAgentInstance(
 		agent.Sessions = sessions
 		agent.turnStore = sessions
 		toolsRegistry.Register(&memoryWriteTool{agent: agent})
+		agent.todos, agent.memoryErr = openTodoStore(cfg, workspace)
+		if agent.memoryErr == nil {
+			for _, name := range []string{"todo_search", "todo_write", "briefing"} {
+				toolsRegistry.Register(&personalTool{name: name, agent: agent})
+			}
+		}
 	}
 	return agent
 }
@@ -700,6 +708,9 @@ func mediaTempDirPattern() string {
 
 // Close releases resources held by the agent's providers and session store.
 func (a *AgentInstance) Close() error {
+	if a.todos != nil {
+		defer a.todos.Close()
+	}
 	if a.cancelMemoryClassification != nil {
 		a.cancelMemoryClassification()
 	}

@@ -9,6 +9,7 @@
 - **CLI 与 Gateway**：本地交互、单次提问，或通过消息渠道持续运行。
 - **模型接入**：仅保留 OpenAI（Responses / Chat Completions）和 Anthropic Messages，支持兼容端点、多模型配置与切换。
 - **SQLite 三层记忆**：按会话加载近期上下文，一个 `PICOCLAW_HOME` 共享偏好和永久记录；终端和通过渠道规则的飞书、微信私聊直接使用。
+- **待办、提醒与晨报**：自然语言管理事项，Gateway 向指定的微信和飞书私聊推送提醒、天气、新闻和待办摘要。
 - **工具与扩展**：文件操作、命令执行、网页搜索与抓取、MCP、Skills 和定时任务。
 - **办公文件**：内置 `docx`、`xlsx`、`pptx` Skills，通过独立 Docker 环境处理 Word、Excel 和 PowerPoint。
 - **语音能力**：保留语音识别与合成，实际可用能力取决于模型、服务及渠道配置。
@@ -215,6 +216,14 @@ bash ~/.picoclaw/workspace/tools/office/office.sh run -- \
 容器以当前用户身份运行，无网络访问，不挂载用户配置或 Docker socket。更新内置资源时可用 `skills install-builtin docx xlsx pptx --force`，这会替换所选 Skill 和共享办公环境资源；本地修改过这些目录时请先自行保留需要的内容，然后重新执行 `setup`、`check`。
 
 详细用法、验证命令和限制见[办公环境说明](docs/guides/office-skills.zh.md)。
+
+## 待办和每日晨报
+
+在终端、微信或飞书私聊说「添加待办，周五交报告」「明早九点提醒我取快递」或「预览今天的晨报」。纯提醒发送成功后归档，待办会保留到完成或取消。普通聊天中提到的计划需要确认才会加入。
+
+晨报默认每天 07:30 生成，包含指定城市天气、最多五条带链接的新闻、今日和逾期待办及近期重要事项。可以说「晨报改成工作日早上八点」或「暂停晨报一周」。
+
+主动推送需要配置 `proactive.targets`，并从指定的微信和飞书账号各发一条私聊消息。请先核对 `allow_from`，空白名单会放行所有私聊发送者。详见[待办、提醒和晨报](docs/guides/todo.zh.md)。
 
 ## 记忆与新对话
 

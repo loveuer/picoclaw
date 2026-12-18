@@ -228,6 +228,8 @@ type turnState struct {
 
 	turnMemory       *turnMemory
 	historyCommitted atomic.Bool
+	taskWorkspace    *taskWorkspace
+	taskBatchFailed  bool
 
 	// SubTurn support (from HEAD)
 	depth                int                    // SubTurn depth (0 for root turn)
@@ -446,6 +448,7 @@ func (ts *turnState) recordToolExecution(tool string, success bool, errorSummary
 
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
+	ts.taskBatchFailed = ts.taskBatchFailed || !success
 	ts.toolExecutions = append(ts.toolExecutions, ToolExecutionRecord{
 		Name:         tool,
 		Success:      success,

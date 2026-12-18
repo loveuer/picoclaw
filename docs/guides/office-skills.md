@@ -31,6 +31,8 @@ Pass commands and arguments separately; the wrapper does not evaluate shell expr
 
 Only the workspace is mounted, at its original absolute path. Copy outside inputs into it first. Each command uses a temporary container with the current UID/GID and no network. The host HOME, configuration secrets, and Docker socket are not mounted. Output files remain in the workspace. Avoid commas in workspace paths because of Docker's bind-mount syntax.
 
+The Agent provides an absolute directory under `workspace/tmp/<task-id>/`. Set it as the exec tool's `cwd` for generated scripts, unpacking, conversions, and previews. Write deliverables and scripts requested for retention to the specified destination, or to `workspace/outputs/` if unspecified. The runtime removes the task directory on success and retains failed or canceled tasks for seven days. Review interrupted directories without a recorded completion manually.
+
 ## Capabilities and limits
 
 - Word: create documents with docx-js, extract text with Pandoc, edit OOXML, and handle comments or tracked changes using helper scripts.
@@ -48,7 +50,7 @@ Run the included smoke test with a new output directory:
 ```bash
 bash ~/.picoclaw/workspace/tools/office/office.sh run -- \
   python /home/your-user/.picoclaw/workspace/tools/office/smoke_test.py \
-  /home/your-user/.picoclaw/workspace/office-check-001
+  /home/your-user/.picoclaw/workspace/tmp/office-check-001
 ```
 
 It creates and edits Chinese Word, Excel, and PowerPoint fixtures, checks comments and formula results, and renders PDFs/previews. It makes no model API calls.

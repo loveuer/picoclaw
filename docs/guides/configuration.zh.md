@@ -51,6 +51,10 @@ PICOCLAW_HOME=/srv/picoclaw PICOCLAW_CONFIG=/srv/picoclaw/main.json picoclaw gat
 
 每个 `PICOCLAW_HOME` 使用一份 SQLite 记忆库，位于该目录的 `state/memory/memory.sqlite3`。终端和通过现有渠道访问规则的飞书、微信私聊共享长期偏好和永久记录；群聊无权访问。workspace 只存放文件和技能，近期聊天和摘要仍按会话隔离。`memory.disable_auto_capture` 可关闭后台整理。见 [记忆指南](memory.zh.md)。
 
+### Todo 和晨报
+
+`proactive.targets` 指定通知接收人，每项填写 `channel_list` 的键名 `channel` 和原始发送者 `sender_id`。私聊访问权沿用 `allow_from`。默认收件人为空，配置后需从相应账号发起私聊。晨报初始配置位于 `proactive.briefing`，默认每天 07:30，之后通过自然语言调整。待办和晨报独立保存在 `state/todo/todo.sqlite3`。详见[配置、日常示例和恢复](todo.zh.md)。
+
 ### 工作区布局 (Workspace Layout)
 
 PicoClaw 将数据存储在您配置的工作区中（默认：`~/.picoclaw/workspace`）：

@@ -1,5 +1,16 @@
 {
   "version": 3,
+  "proactive": {
+    "targets": [],
+    "briefing": {
+      "enabled": true,
+      "time": "07:30",
+      "frequency": "daily",
+      "city": "",
+      "news_topics": ["国内要闻", "国际要闻", "科技"],
+      "news_limit": 5
+    }
+  },
   "agents": {
     "defaults": {
       "workspace": "~/.picoclaw/workspace",

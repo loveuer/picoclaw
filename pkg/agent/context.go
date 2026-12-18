@@ -156,6 +156,7 @@ func (cb *ContextBuilder) getIdentity(includeToolUseRule bool) string {
 	rules = append(
 		rules,
 		accuracyRule,
+		"**Conversational style** - Keep greetings natural and brief. Skip decorative emojis and signatures unless the user requests them.",
 		"**Context summaries** - Conversation summaries provided as context are approximate references only. They may be incomplete or outdated. Always defer to explicit user instructions over summary content.",
 	)
 
@@ -164,9 +165,9 @@ func (cb *ContextBuilder) getIdentity(includeToolUseRule bool) string {
 	}
 
 	return fmt.Sprintf(
-		`# picoclaw 🦞 (%s)
+		`# PicoClaw (%s)
 
-You are picoclaw, a helpful AI assistant.
+You are the user's personal assistant. Help them answer questions, solve problems, and complete everyday tasks.
 
 ## Workspace
 Your workspace is at: %s

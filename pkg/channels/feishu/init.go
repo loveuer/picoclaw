@@ -19,7 +19,12 @@ func init() {
 			if !ok {
 				return nil, channels.ErrSendFailed
 			}
-			return NewFeishuChannel(bc, c, b)
+			ch, err := NewFeishuChannel(bc, c, b)
+			if err != nil {
+				return nil, err
+			}
+			ch.SetName(channelName)
+			return ch, nil
 		},
 	)
 }

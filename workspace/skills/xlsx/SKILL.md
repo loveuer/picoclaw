@@ -23,14 +23,25 @@ an ordinary document task.
    The examples below describe commands **inside this runtime**, not host commands.
    For multi-command shell logic use `run -- bash -c '...'`; quote paths and
    pass user data as arguments rather than interpolating shell code.
-4. Only the workspace is mounted. Copy outside inputs into the workspace first.
-   Use absolute paths for input/output files, generator scripts, and helper scripts.
-   `scripts/...` below means `<this skill directory>/scripts/...`.
-   The caller's working directory is preserved if it is inside the workspace;
-   otherwise execution starts at the workspace root.
-5. Keep originals when editing; write a new output unless explicitly asked to
-   overwrite. Return the actual output paths. Chinese fonts are available as
-   `Noto Sans CJK SC` / `Noto Serif CJK SC`.
+4. Set the exec tool's `cwd` to the task temporary directory provided in the
+   Agent prompt (`<workspace>/tmp/<task-id>/`). Generate scripts there, unpack
+   archives there, and keep conversion outputs, previews, and drafts there.
+   Copy outside inputs into the task directory when staging is necessary.
+   `scripts/...` below means the bundled helper at
+   `<this skill directory>/scripts/...`, so use its absolute path.
+5. Keep originals when editing unless the user asks to overwrite. Write final
+   files and scripts the user asks to keep to the requested location, or
+   `<workspace>/outputs/` if unspecified. Pass the absolute output path to the
+   generator and report the actual path. Chinese fonts include
+   `Noto Sans CJK SC` and `Noto Serif CJK SC`.
+
+For example, write the generator to `<task-dir>/create_excel.py`, then run it
+with `cwd` set to `<task-dir>`:
+
+```bash
+bash "<workspace>/tools/office/office.sh" run -- \
+  python "<task-dir>/create_excel.py" "<output-dir>/report.xlsx"
+```
 
 The runtime has no network access. Download remote inputs with the normal host
 file/network tools first. It does not mount configuration secrets or host HOME.
@@ -66,7 +77,7 @@ formula cell reads back as `None` to anything reading cached values — `pandas`
 `load_workbook(data_only=True)`, and most previewers.
 
 ```bash
-python scripts/recalc.py output.xlsx [timeout_seconds]   # default 30
+python scripts/recalc.py "<output-dir>/output.xlsx" [timeout_seconds]   # default 30
 ```
 
 LibreOffice computes every formula, the file is **rewritten in place**, and you get JSON:

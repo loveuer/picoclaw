@@ -33,6 +33,7 @@ type Config struct {
 	Version   int             `json:"version"             yaml:"-"`
 	Isolation IsolationConfig `json:"isolation,omitempty" yaml:"-"`
 	Agents    AgentsConfig    `json:"agents"              yaml:"-"`
+	Proactive ProactiveConfig `json:"proactive,omitzero" yaml:"-"`
 	Memory    MemoryConfig    `json:"memory,omitzero"     yaml:"-"`
 	Session   SessionConfig   `json:"session,omitempty"   yaml:"-"`
 	Evolution EvolutionConfig `json:"evolution,omitempty" yaml:"-"`

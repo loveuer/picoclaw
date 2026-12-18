@@ -364,7 +364,9 @@ func (t *ExecTool) executeRun(ctx context.Context, args map[string]any) *ToolRes
 		}
 	}
 
-	if guardError := t.guardCommand(command, cwd); guardError != "" {
+	task, _ := ctx.Value(taskProcessKey{}).(taskExecContext)
+	taskCWD := task.directory != "" && filepath.Clean(cwd) == task.directory
+	if guardError := t.guardCommandInContext(command, cwd, taskCWD); guardError != "" {
 		return ErrorResult(guardError)
 	}
 
@@ -598,6 +600,7 @@ func (t *ExecTool) runBackground(ctx context.Context, command, cwd string, ptyEn
 	}
 
 	session.PID = cmd.Process.Pid
+	finishTaskProcess := trackTaskProcess(ctx)
 	t.sessionManager.Add(session)
 
 	session.outputBuffer = &bytes.Buffer{}
@@ -619,7 +622,8 @@ func (t *ExecTool) runBackground(ctx context.Context, command, cwd string, ptyEn
 					session.mu.Unlock()
 				}
 			}()
-			cmd.Wait() // Wait for process to exit
+			waitErr := cmd.Wait() // Wait for process to exit
+			defer finishTaskProcess(waitErr)
 			session.mu.Lock()
 			if cmd.ProcessState != nil {
 				session.ExitCode = cmd.ProcessState.ExitCode()
@@ -723,7 +727,8 @@ func (t *ExecTool) runBackground(ctx context.Context, command, cwd string, ptyEn
 			if stdinWriter != nil {
 				_ = stdinWriter.Close()
 			}
-			cmd.Wait()
+			waitErr := cmd.Wait()
+			defer finishTaskProcess(waitErr)
 
 			session.mu.Lock()
 			if cmd.ProcessState != nil {
@@ -1173,6 +1178,10 @@ func (t *ExecTool) commandMatchesAllowPattern(lower string) bool {
 }
 
 func (t *ExecTool) guardCommand(command, cwd string) string {
+	return t.guardCommandInContext(command, cwd, false)
+}
+
+func (t *ExecTool) guardCommandInContext(command, cwd string, taskCWD bool) string {
 	cmd := strings.TrimSpace(command)
 	lower := strings.ToLower(cmd)
 
@@ -1290,6 +1299,21 @@ func (t *ExecTool) guardCommand(command, cwd string) string {
 			}
 			if isAllowedPath(p, t.allowedPathPatterns) {
 				continue
+			}
+			if taskCWD {
+				// A task's working directory is a child of the workspace. Its
+				// commands also need workspace inputs, helpers and output paths.
+				// Validate existing ancestors so missing files cannot escape
+				// through symlinks.
+				if _, err := validatePathWithAllowPaths(p, t.workingDir, true, nil); err == nil {
+					continue
+				}
+				if workspace, err := filepath.EvalSymlinks(t.workingDir); err == nil {
+					if _, err := validatePathWithAllowPaths(p, workspace, true, nil); err == nil {
+						continue
+					}
+				}
+				return "Command blocked by safety guard (path outside workspace)"
 			}
 
 			rel, err := filepath.Rel(cwdPath, p)

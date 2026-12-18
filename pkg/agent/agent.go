@@ -60,8 +60,10 @@ type AgentLoop struct {
 	hookRuntime          hookRuntime
 	steering             *steeringQueue
 	pendingSkills        sync.Map
+	pendingTodos         sync.Map
 	pendingMemoryChoices sync.Map
 	pendingStops         sync.Map
+	taskWorkspaceSweeps  sync.Map
 	mu                   sync.RWMutex
 
 	// workerSem limits concurrent turn processing workers.
@@ -93,6 +95,8 @@ type processOptions struct {
 	memorySource            string
 	memoryAutoCapture       bool
 	memoryOverlays          []PromptPart
+	directTranscript        string
+	personal                *personalTurn
 	memoryManagement        *memoryManagement
 	preambleText            string
 	Dispatch                DispatchRequest // Normalized routed request boundary for this turn
@@ -169,6 +173,15 @@ func (al *AgentLoop) Run(ctx context.Context) error {
 	defer func() {
 		stopReview()
 		<-reviewDone
+	}()
+	taskMaintenanceDone := make(chan struct{})
+	go func() {
+		defer close(taskMaintenanceDone)
+		al.runTaskWorkspaceMaintenance(reviewCtx)
+	}()
+	defer func() {
+		stopReview()
+		<-taskMaintenanceDone
 	}()
 
 	idleTicker := time.NewTicker(100 * time.Millisecond)
@@ -590,6 +603,9 @@ func (al *AgentLoop) runAgentLoop(
 		)
 		if err != nil {
 			return "", err
+		}
+		if opts.personal != nil {
+			opts.memoryOverlays = append(opts.memoryOverlays, opts.personal.prompt())
 		}
 		if opts.memoryManagement != nil {
 			opts.memoryOverlays = append(opts.memoryOverlays, opts.memoryManagement.prompt())

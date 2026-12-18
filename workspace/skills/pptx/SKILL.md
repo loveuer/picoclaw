@@ -23,14 +23,25 @@ an ordinary document task.
    The examples below describe commands **inside this runtime**, not host commands.
    For multi-command shell logic use `run -- bash -c '...'`; quote paths and
    pass user data as arguments rather than interpolating shell code.
-4. Only the workspace is mounted. Copy outside inputs into the workspace first.
-   Use absolute paths for input/output files, generator scripts, and helper scripts.
-   `scripts/...` below means `<this skill directory>/scripts/...`.
-   The caller's working directory is preserved if it is inside the workspace;
-   otherwise execution starts at the workspace root.
-5. Keep originals when editing; write a new output unless explicitly asked to
-   overwrite. Return the actual output paths. Chinese fonts are available as
-   `Noto Sans CJK SC` / `Noto Serif CJK SC`.
+4. Set the exec tool's `cwd` to the task temporary directory provided in the
+   Agent prompt (`<workspace>/tmp/<task-id>/`). Generate scripts there, unpack
+   archives there, and keep conversion outputs, previews, and drafts there.
+   Copy outside inputs into the task directory when staging is necessary.
+   `scripts/...` below means the bundled helper at
+   `<this skill directory>/scripts/...`, so use its absolute path.
+5. Keep originals when editing unless the user asks to overwrite. Write final
+   files and scripts the user asks to keep to the requested location, or
+   `<workspace>/outputs/` if unspecified. Pass the absolute output path to the
+   generator and report the actual path. Chinese fonts include
+   `Noto Sans CJK SC` and `Noto Serif CJK SC`.
+
+Run a temporary Node.js generator with `cwd` set to `<task-dir>` and pass its
+final output path as an argument:
+
+```bash
+bash "<workspace>/tools/office/office.sh" run -- \
+  node "<task-dir>/create_deck.js" "<output-dir>/deck.pptx"
+```
 
 The runtime has no network access. Download remote inputs with the normal host
 file/network tools first. It does not mount configuration secrets or host HOME.
@@ -83,7 +94,7 @@ Paths are relative to this skill's directory. Everything else is plain Python, `
 
 ## Editing existing decks and templates
 
-Pick layouts first: `python scripts/thumbnail.py template.pptx template-thumbs` writes a labeled grid of every slide and prints the file(s) it created — `template-thumbs.jpg`, split into `template-thumbs-N.jpg` past 12 slides. **Always pass that second argument, named after the deck.** It defaults to `thumbnails`, so two decks thumbnailed in one directory silently overwrite each other's grids — the first deck's are simply gone (template analysis only — visual QA needs the full-resolution renders from [Converting to Images](#converting-to-images); it only accepts `.pptx`, so copy a `.potx` to a `.pptx` name first). Use it with `markitdown` to map each content section onto a template slide, and vary the layouts — don't put every section on the same title-and-bullets slide.
+Pick layouts first: `python scripts/thumbnail.py template.pptx "<task-dir>/template-thumbs"` writes a labeled grid of every slide and prints the file(s) it created — `template-thumbs.jpg`, split into `template-thumbs-N.jpg` past 12 slides. **Always pass that second argument, named after the deck.** It defaults to `thumbnails`, so two decks thumbnailed in one directory silently overwrite each other's grids — the first deck's are simply gone (template analysis only — visual QA needs the full-resolution renders from [Converting to Images](#converting-to-images); it only accepts `.pptx`, so copy a `.potx` to a `.pptx` name first). Use it with `markitdown` to map each content section onto a template slide, and vary the layouts — don't put every section on the same title-and-bullets slide.
 
 ```bash
 python3 -c "import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall('unpacked')" deck.pptx
@@ -255,7 +266,7 @@ Convert the slides to images (see [Converting to Images](#converting-to-images))
 Convert presentations to individual slide images for visual inspection:
 
 ```bash
-python scripts/office/soffice.py --headless --convert-to pdf output.pptx
+python scripts/office/soffice.py --headless --convert-to pdf --outdir "<task-dir>" "<output-dir>/output.pptx"
 rm -f slide-*.jpg
 pdftoppm -jpeg -r 150 output.pdf slide
 ls -1 "$PWD"/slide-*.jpg

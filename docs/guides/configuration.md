@@ -53,6 +53,10 @@ You can also override this with the environment variable `PICOCLAW_LOG_LEVEL`.
 
 Each `PICOCLAW_HOME` uses one SQLite memory store at `state/memory/memory.sqlite3`. The CLI and Feishu or Weixin direct chats permitted by channel access rules share preferences and records. Workspaces, recent histories and summaries remain separate. Set `memory.disable_auto_capture` to turn off scheduled reviews. See the [memory guide](memory.md).
 
+### Tasks and morning briefings
+
+Configure notification recipients under `proactive.targets` with the channel instance key and raw sender ID. Private access follows `allow_from`. The initial daily briefing time is 07:30. The independent database is `state/todo/todo.sqlite3` under the instance home. See [tasks and morning briefings](todo.md) for setup, everyday usage and recovery.
+
 ### Workspace Layout
 
 PicoClaw stores data in your configured workspace (default: `~/.picoclaw/workspace`):

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -276,8 +277,32 @@ func TestShellTool_WorkingDir_OutsideWorkspace(t *testing.T) {
 	}
 }
 
-// TestShellTool_WorkingDir_SymlinkEscape verifies that a symlink inside the workspace
-// pointing outside cannot be used as working_dir to escape the sandbox.
+func TestShellTool_TaskWorkingDirAllowsWorkspacePathsOnly(t *testing.T) {
+	workspace, outside := t.TempDir(), t.TempDir()
+	task := filepath.Join(workspace, "tmp", "test-task")
+	require.NoError(t, os.MkdirAll(task, 0o700))
+	input := filepath.Join(workspace, "input.txt")
+	require.NoError(t, os.WriteFile(input, []byte("workspace input"), 0o600))
+	link := filepath.Join(task, "outside")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skipf("symlinks not available: %v", err)
+	}
+	tool, err := NewExecTool(workspace, true)
+	require.NoError(t, err)
+	ctx := WithTaskExecContext(t.Context(), task, nil)
+	var result *ToolResult
+	for _, path := range []string{filepath.Join(outside, "new.txt"), filepath.Join(link, "new.txt")} {
+		result = tool.Execute(ctx, map[string]any{"action": "run", "cwd": task, "command": "cat " + strconv.Quote(path)})
+		require.True(t, result.IsError, result.ForLLM)
+		require.Contains(t, result.ForLLM, "path outside workspace")
+	}
+	result = tool.Execute(ctx, map[string]any{"action": "run", "cwd": task, "command": "cat " + strconv.Quote(input)})
+	require.False(t, result.IsError, result.ForLLM)
+	require.Contains(t, result.ForLLM, "workspace input")
+}
+
+// TestShellTool_WorkingDir_SymlinkEscape checks that a workspace symlink cannot
+// be used as a working directory when it resolves outside the workspace.
 func TestShellTool_WorkingDir_SymlinkEscape(t *testing.T) {
 	root := t.TempDir()
 	workspace := filepath.Join(root, "workspace")

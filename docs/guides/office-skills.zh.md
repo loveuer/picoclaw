@@ -28,14 +28,16 @@ bash ~/.picoclaw/workspace/tools/office/office.sh check
 bash ~/.picoclaw/workspace/tools/office/office.sh run -- \
   pandoc -t markdown /home/your-user/.picoclaw/workspace/report.docx
 
-# 执行工作区内的 Python 或 Node.js 生成脚本
-bash ~/.picoclaw/workspace/tools/office/office.sh run -- \
-  python /home/your-user/.picoclaw/workspace/create_excel.py
+# 生成器写到当前任务目录，交付件使用持久路径
+bash "<workspace>/tools/office/office.sh" run -- \
+  python "<workspace>/tmp/<任务 ID>/create_excel.py" "<workspace>/outputs/report.xlsx"
 ```
 
 参数逐个传递，不做额外的 shell 求值。需要多条命令时使用 `run -- bash -c '...'`，正确引用文件路径。Skill 中的 `scripts/...` 指该 Skill 自己的辅助脚本目录，应传入真实绝对路径。调用者在工作区内时保留工作目录，否则使用工作区根目录。
 
 每次运行创建临时容器，结束后删除；镜像保留。文件以当前用户的 UID/GID 写回工作区，不会变成 root 所有。容器没有网络，只挂载工作区，不挂载配置密钥或 Docker socket。外部文件或网络素材先通过常规工具放入工作区。文件路径不要包含逗号（Docker bind mount 参数限制）。
+
+Agent 会提供当前轮次的绝对临时目录。用它作为执行工具的 `cwd`，存放生成脚本、解压内容、转换中间件和预览。交付件及要求保留的脚本使用指定路径，未指定时放在 `workspace/outputs/`。任务正常完成后清理本轮目录，失败或取消时保留 7 天。进程意外退出后未登记结束状态的目录可人工检查。
 
 ## 能力与限制
 
@@ -56,7 +58,7 @@ bash ~/.picoclaw/workspace/tools/office/office.sh run -- \
 ```bash
 bash ~/.picoclaw/workspace/tools/office/office.sh run -- \
   python /home/your-user/.picoclaw/workspace/tools/office/smoke_test.py \
-  /home/your-user/.picoclaw/workspace/office-check-001
+  /home/your-user/.picoclaw/workspace/tmp/office-check-001
 ```
 
 验证创建和修改中文 Word、Excel、PowerPoint 文件，检查批注、公式重算结果、演示页数、PDF 文本、预览图片及输出归属。不会调用模型或消耗模型 API 额度。

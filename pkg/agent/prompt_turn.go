@@ -28,6 +28,17 @@ func promptBuildRequestForTurn(
 		ActiveSkills:      activeSkillNames(ts.agent, ts.opts),
 		Overlays:          promptOverlaysForOptions(ts.opts),
 	}
+	if ts.workspace != "" && !turnProfileSystemPromptOff(ts.profile) {
+		content := "The task temporary directory is unavailable. If temporary files are needed, report the problem instead of writing them at the workspace root."
+		if ts.taskWorkspace != nil {
+			content = fmt.Sprintf("This turn's temporary directory is %q. Put all temporary scripts, unpacked archives, conversion intermediates, previews, and drafts there. Set exec cwd explicitly to this directory for temporary work. Use only this turn's temporary directory. Put deliverables and scripts the user asks to keep at the requested location, or in the workspace outputs/ directory if unspecified. Keep files sent as attachments at their durable output paths and report the actual output paths. The runtime manages temporary directory cleanup.", ts.taskWorkspace.path)
+		}
+		req.Overlays = append(req.Overlays, PromptPart{
+			ID: "context.task_workspace", Layer: PromptLayerContext, Slot: PromptSlotRuntime,
+			Source: PromptSource{ID: PromptSourceRuntime, Name: "task workspace"},
+			Title:  "Task Workspace", Content: content,
+		})
+	}
 	hasCallableTools := true
 	if ts.profile.Enabled {
 		hasCallableTools = turnProfileHasCallableTools(ts.profile, ts.agent.Tools.ToProviderDefs()) ||

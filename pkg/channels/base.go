@@ -276,6 +276,9 @@ func WithPrivateChat(ctx context.Context, text string) context.Context {
 	return context.WithValue(ctx, privateChatKey{}, bus.PrivateChat{Text: text})
 }
 
+func WithDirectVoice(ctx context.Context, transcript string) context.Context {
+	return context.WithValue(ctx, privateChatKey{}, bus.PrivateChat{DirectVoice: true, Transcript: transcript})
+}
 func (c *BaseChannel) HandleMessageWithContext(
 	ctx context.Context,
 	deliveryChatID, content string,

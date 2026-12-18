@@ -51,6 +51,7 @@ const (
 )
 
 type services struct {
+	stopProactive    func()
 	CronService      *cron.CronService
 	HeartbeatService *heartbeat.HeartbeatService
 	MediaStore       media.MediaStore
@@ -511,6 +512,7 @@ func setupAndStartServices(
 		healthAddr,
 	)
 
+	runningServices.stopProactive = agentLoop.StartProactive(runningServices.ChannelManager)
 	return runningServices, nil
 }
 
@@ -518,6 +520,10 @@ func stopAndCleanupServices(runningServices *services, shutdownTimeout time.Dura
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer shutdownCancel()
 
+	if runningServices.stopProactive != nil {
+		runningServices.stopProactive()
+		runningServices.stopProactive = nil
+	}
 	// reload should not stop channel manager
 	if !isReload && runningServices.ChannelManager != nil {
 		runningServices.ChannelManager.StopAll(shutdownCtx)
@@ -688,6 +694,7 @@ func restartServices(
 		return fmt.Errorf("error reload channels: %w", err)
 	}
 	fmt.Println("  ✓ Channels restarted.")
+	runningServices.stopProactive = al.StartProactive(runningServices.ChannelManager)
 
 	enabledChannels := runningServices.ChannelManager.GetEnabledChannels()
 	if len(enabledChannels) > 0 {

@@ -12,9 +12,10 @@ import (
 	runtimeevents "github.com/sipeed/picoclaw/pkg/events"
 	"github.com/sipeed/picoclaw/pkg/logger"
 	"github.com/sipeed/picoclaw/pkg/providers"
+	"github.com/sipeed/picoclaw/pkg/tools"
 )
 
-func (al *AgentLoop) runTurn(ctx context.Context, ts *turnState, pipeline *Pipeline) (turnResult, error) {
+func (al *AgentLoop) runTurn(ctx context.Context, ts *turnState, pipeline *Pipeline) (result turnResult, runErr error) {
 	if ts != nil && ts.agent != nil {
 		modelMu := ts.agent.modelStateMutex()
 		modelMu.RLock()
@@ -75,6 +76,36 @@ func (al *AgentLoop) runTurn(ctx context.Context, ts *turnState, pipeline *Pipel
 		turnStatus = TurnEndStatusAborted
 		return al.abortTurn(ts)
 	}
+
+	var beginProcess func() func(error)
+	var taskDirectory string
+	if ts.workspace != "" {
+		if !al.running.Load() {
+			if _, seen := al.taskWorkspaceSweeps.LoadOrStore(ts.workspace, struct{}{}); !seen {
+				if err := sweepTaskWorkspace(ts.workspace, time.Now()); err != nil {
+					logTaskWorkspaceError(ts.workspace, err)
+				}
+			}
+		}
+		task, err := newTaskWorkspace(ts.workspace)
+		if err != nil {
+			logTaskWorkspaceError(ts.workspace, err)
+		} else {
+			ts.taskWorkspace = task
+			taskDirectory = task.path
+			beginProcess = task.beginProcess
+			defer func() {
+				interrupted, _ := ts.gracefulInterruptRequested()
+				ts.mu.RLock()
+				batchFailed := ts.taskBatchFailed
+				ts.mu.RUnlock()
+				task.finish(runErr != nil || result.status != TurnEndStatusCompleted ||
+					turnCtx.Err() != nil || interrupted || ts.hardAbortRequested() ||
+					result.finalContent == toolLimitResponse || batchFailed)
+			}()
+		}
+	}
+	turnCtx = tools.WithTaskExecContext(turnCtx, taskDirectory, beginProcess)
 
 	al.emitEvent(
 		runtimeevents.KindAgentTurnStart,
@@ -297,7 +328,7 @@ func (al *AgentLoop) runTurn(ctx context.Context, ts *turnState, pipeline *Pipel
 		return al.abortTurn(ts)
 	}
 
-	result, err := pipeline.Finalize(ctx, turnCtx, ts, exec, turnStatus, finalContent)
+	result, err = pipeline.Finalize(ctx, turnCtx, ts, exec, turnStatus, finalContent)
 	if err != nil {
 		turnStatus = TurnEndStatusError
 	}

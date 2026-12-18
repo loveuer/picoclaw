@@ -118,6 +118,9 @@ func (p *Pipeline) ExecuteTools(
 	al := p.al
 	normalizedToolCalls := exec.normalizedToolCalls
 
+	ts.mu.Lock()
+	ts.taskBatchFailed = false
+	ts.mu.Unlock()
 	ts.setPhase(TurnPhaseTools)
 	messages := exec.messages
 	handledAttachments := make([]providers.Attachment, 0)
@@ -137,6 +140,9 @@ toolLoop:
 			}
 			exec.allResponsesHandled = false
 			denyContent := fmt.Sprintf("Tool %q is not allowed by the active turn profile.", toolName)
+			ts.mu.Lock()
+			ts.taskBatchFailed = true
+			ts.mu.Unlock()
 			al.emitEvent(
 				runtimeevents.KindAgentToolExecSkipped,
 				ts.eventMeta("runTurn", "turn.tool.skipped"),
@@ -575,6 +581,9 @@ toolLoop:
 				allowed: ts.opts.privateMemory, authored: ts.opts.memoryAuthoredText, management: ts.opts.memoryManagement,
 			})
 		}
+		if ts.opts.personal != nil && (toolName == "todo_write" || toolName == "todo_search" || toolName == "briefing") {
+			execCtx = context.WithValue(execCtx, personalKey{}, ts.opts.personal)
+		}
 		var toolResult *tools.ToolResult
 		if err := memoryToolPolicy(ts, toolName, toolArgs, messages[min(len(messages), exec.currentTurnStart):], p.MediaStore, exec.mediaArtifacts); err != nil {
 			toolResult = tools.ErrorResult(err.Error())
@@ -747,7 +756,7 @@ toolLoop:
 		)
 		messages = append(messages, toolResultMsg)
 		if !ts.opts.NoHistory {
-			if toolName == memorySearchName || toolName == memoryWriteName {
+			if toolName == memorySearchName || toolName == memoryWriteName || toolName == "todo_write" || toolName == "todo_search" || toolName == "briefing" {
 				toolResultMsg.Content = "[Private memory tool result omitted from history]"
 			}
 			ts.addTurnMessage(toolResultMsg)
@@ -844,6 +853,10 @@ toolLoop:
 
 	// A committed or failed explicit memory operation has a runtime receipt.
 	// The current tool batch is complete; no follow-up model call is needed.
+	if ts.opts.personal != nil && ts.opts.personal.result != "" {
+		exec.allResponsesHandled = false
+		return ToolControlBreak
+	}
 	if management := ts.opts.memoryManagement; management != nil && management.finished {
 		exec.allResponsesHandled = false
 		return ToolControlBreak

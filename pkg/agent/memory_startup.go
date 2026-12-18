@@ -6,6 +6,7 @@ import (
 
 	"github.com/sipeed/picoclaw/pkg/config"
 	"github.com/sipeed/picoclaw/pkg/memory"
+	"github.com/sipeed/picoclaw/pkg/todo"
 )
 
 func memoryWorkspaces(cfg *config.Config) []string {
@@ -57,6 +58,13 @@ func validateMemoryWorkspacePaths(cfg *config.Config, path string) error {
 		root, e := resolvedPath(ws)
 		if e != nil {
 			return e
+		}
+		td, e := resolvedPath(filepath.Dir(todo.Path(config.GetHome())))
+		if e != nil {
+			return e
+		}
+		if withinPath(root, td) || withinPath(td, root) {
+			return fmt.Errorf("workspace must not overlap the protected todo directory")
 		}
 		if withinPath(root, dir) || withinPath(dir, root) {
 			return fmt.Errorf("workspace must not overlap the protected memory directory: %s", ws)

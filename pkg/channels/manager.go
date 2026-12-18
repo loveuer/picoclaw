@@ -365,7 +365,7 @@ func (m *Manager) RecordReactionUndo(channel, chatID string, undo func()) {
 func (m *Manager) preSend(ctx context.Context, name string, msg bus.OutboundMessage, ch Channel) ([]string, bool) {
 	// Command replies during a running turn must not consume its placeholder,
 	// stop typing, or alter stream finalization state.
-	if IsCommandReply(msg) || IsPreamble(msg) {
+	if IsCommandReply(msg) || IsPreamble(msg) || IsProactive(msg) {
 		return nil, false
 	}
 	chatID := outboundMessageChatID(msg)
